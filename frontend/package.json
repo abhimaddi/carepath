@@ -1,0 +1,28 @@
+{
+  "name": "carepath-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "generate:types": "openapi-typescript ../docs/openapi.json -o lib/api-types.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "next": "^16.3.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "openapi-typescript": "^7.6.0",
+    "prettier": "^3.9.8",
+    "tailwindcss": "^4",
+    "typescript": "^5.7.0"
+  }
+}

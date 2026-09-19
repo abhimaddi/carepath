@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+.next/
+*.db
+*.tsbuildinfo
+work/
+bin/
+
+# Local tooling, runtime output, and private key material
+.ruff_cache/
+.DS_Store
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
