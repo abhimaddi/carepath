@@ -194,6 +194,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/demo/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Current
+         * @description Read-only presentation entry point; no new encounter or workflow mutation.
+         */
+        get: operations["demo_current_api_v1_staff_demo_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/demo/reset": {
         parameters: {
             query?: never;
@@ -334,6 +354,13 @@ export interface components {
             text: string;
             /** Supporting Node Ids */
             supporting_node_ids?: string[];
+        };
+        /** DemoCurrent */
+        DemoCurrent: {
+            /** Encounter Id */
+            encounter_id: string | null;
+            /** Fhir Destination */
+            fhir_destination: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -890,6 +917,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    demo_current_api_v1_staff_demo_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoCurrent"];
                 };
             };
         };

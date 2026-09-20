@@ -428,6 +428,27 @@ async def webhook(request: Request):
         return {"event_id": event.id}
 
 
+class DemoCurrent(BaseModel):
+    encounter_id: str | None
+    fhir_destination: str
+
+
+@app.get("/api/v1/staff/demo/current", response_model=DemoCurrent, dependencies=[Depends(staff)])
+def demo_current():
+    """Read-only presentation entry point; no new encounter or workflow mutation."""
+    from urllib.parse import urlsplit
+
+    with Session() as db:
+        ids = list(db.scalars(select(Encounter.id).where(Encounter.active == True)))
+        if len(ids) > 1:
+            raise HTTPException(409, "Multiple active encounters; use Staff to select or reset the demo")
+        host = urlsplit(settings().medplum_base_url).hostname
+        return {
+            "encounter_id": ids[0] if ids else None,
+            "fhir_destination": "Hosted Medplum" if host == "api.medplum.com" else "Configured FHIR server",
+        }
+
+
 @app.post("/api/v1/staff/demo/reset", dependencies=[Depends(staff)])
 async def reset(body: ResetInput):
     resources, eid, pid = seed(body.preset)

@@ -405,6 +405,25 @@
         }
       }
     },
+    "/api/v1/staff/demo/current": {
+      "get": {
+        "summary": "Demo Current",
+        "description": "Read-only presentation entry point; no new encounter or workflow mutation.",
+        "operationId": "demo_current_api_v1_staff_demo_current_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoCurrent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/staff/demo/reset": {
       "post": {
         "summary": "Reset",
@@ -726,6 +745,31 @@
           "text"
         ],
         "title": "ConversationTurn"
+      },
+      "DemoCurrent": {
+        "properties": {
+          "encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encounter Id"
+          },
+          "fhir_destination": {
+            "type": "string",
+            "title": "Fhir Destination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "encounter_id",
+          "fhir_destination"
+        ],
+        "title": "DemoCurrent"
       },
       "HTTPValidationError": {
         "properties": {
