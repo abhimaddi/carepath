@@ -105,10 +105,18 @@ export default function AskCarePath({
     <section className="card ask-carepath" aria-labelledby="ask-title">
       <h2 id="ask-title">Ask CarePath</h2>
       <p className="muted">
-        Ask about any step in your journey, or ask me to explain an answer more simply. Your care team can explain medical results and treatment.
+        {snapshot.encounter_status === "finished"
+          ? "Ask about your completed visit or saved discharge instructions. I can explain what is recorded, but cannot add medical advice."
+          : "Ask about any step in your journey, or ask me to explain an answer more simply. Your care team can explain medical results and treatment."}
       </p>
       <div className="ask-prompts" aria-label="Conversation starters">
-        {prompts.map((p) => (
+        {(snapshot.encounter_status === "finished" ? [
+          "What happened during my visit?",
+          "What did they tell me to do at home?",
+          "When should I follow up?",
+          "What medications are listed in my discharge instructions?",
+          "What warning signs did they tell me to watch for?",
+        ] : prompts).map((p) => (
           <button
             type="button"
             className="action"

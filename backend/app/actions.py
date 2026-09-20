@@ -222,9 +222,19 @@ def apply_action(resources, action, command_id):
             e,
             p,
             status="completed",
+            topic=coding("discharge-instructions"),
+            sent=timestamp(),
+            recipient=[{"reference": f"Patient/{p}"}],
             payload=[
                 {
-                    "contentString": "Synthetic demonstration instructions: follow the instructions discussed with your care team."
+                    "contentString": (
+                        "SYNTHETIC DEMONSTRATION — not a real patient's discharge instructions.\n"
+                        "Care team message: Your visit for abdominal discomfort is complete.\n"
+                        "Body region: The abdomen is the area discussed in these instructions.\n"
+                        "Home care: Rest at home today and follow the written instructions provided by your care team.\n"
+                        "Follow-up: Contact your usual care team within two days to arrange follow-up.\n"
+                        "Return precautions: Seek urgent medical care if your abdominal pain becomes severe or you cannot keep fluids down."
+                    )
                 }
             ],
         )

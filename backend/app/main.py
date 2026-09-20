@@ -17,6 +17,8 @@ from .advocate_provider import ConversationTurn
 from .journey_queries import JourneyContext
 from .worker import run_worker
 from .locks import encounter_locks
+from .discharge_models import DischargeView, DischargeTextInput, DischargeGenerateInput
+from .discharge import read_discharge, save_patient_source, generate_discharge
 
 
 @asynccontextmanager
@@ -124,6 +126,7 @@ class AdvocateAnswer(BaseModel):
 
 
 class Snapshot(BaseModel):
+    discharge_source_version: str | None = None
     scenario_version: str = "maya-v1"
     journey_context: JourneyContext | None = None
     encounter_id: str
@@ -266,6 +269,27 @@ async def live(id: str, request: Request):
     )
 
 
+@app.get("/api/v1/journeys/{id}/discharge", response_model=DischargeView, response_model_exclude_none=True)
+def discharge_read(id: str, request: Request):
+    patient(request, id)
+    return read_discharge(id)
+
+
+@app.post("/api/v1/journeys/{id}/discharge/source", response_model=DischargeView, response_model_exclude_none=True)
+def discharge_source(id: str, body: DischargeTextInput, request: Request):
+    patient(request, id)
+    return save_patient_source(id, body.text)
+
+
+@app.post("/api/v1/journeys/{id}/discharge/generate", response_model=DischargeView, response_model_exclude_none=True)
+async def discharge_generate(id: str, body: DischargeGenerateInput, request: Request):
+    patient(request, id)
+    key = request.headers.get("Idempotency-Key", "")
+    if not 8 <= len(key) <= 128:
+        raise HTTPException(422, "An Idempotency-Key is required")
+    return await generate_discharge(id, body.source_fingerprint, key)
+
+
 @app.post("/api/v1/journeys/{id}/ask", response_model=AdvocateAnswer)
 async def ask(id: str, body: AskInput, request: Request):
     patient(request, id)
@@ -276,8 +300,11 @@ async def ask(id: str, body: AskInput, request: Request):
         if not e.snapshot:
             raise HTTPException(503, "Waiting for the first FHIR update")
         snapshot = e.snapshot
+    discharge = read_discharge(id).model_dump(exclude_none=True) if snapshot.get("encounter_status") == "finished" else None
     result = await answer_question(snapshot, body.question or body.question_id,
-                                   history=[turn.model_dump() for turn in body.history])
+                                   history=[turn.model_dump() for turn in body.history], discharge=discharge)
+    if discharge is not None and read_discharge(id).source_fingerprint != discharge.get("source_fingerprint"):
+        raise HTTPException(409, "Discharge instructions changed; ask again using the latest source")
     # Never present an answer to a superseded revision as current.
     with Session() as db:
         if lookup(db, id).revision != body.journey_revision:

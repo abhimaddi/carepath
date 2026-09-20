@@ -69,6 +69,9 @@ async def _process_event(event_id, gateway=None):
         resources = await gateway.resources(encounter.fhir_id, encounter.patient_id)
         scenario = get_scenario(encounter.scenario_version)
         snapshot = project(resources, scenario)
+        from .discharge import sync_fhir_source
+        if snapshot.get("encounter_status") == "finished":
+            snapshot["discharge_source_version"] = sync_fhir_source(db, encounter, snapshot, resources)
         # Sources are retained internally, never exposed to patient endpoints.
         for n in snapshot["nodes"]:
             node = db.scalar(

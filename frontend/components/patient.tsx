@@ -8,6 +8,8 @@ import {
   Users,
 } from "lucide-react";
 import AskCarePath from "./ask-carepath";
+import Discharge from "./discharge";
+import { isDischarged } from "@/lib/discharge";
 import { useJourney } from "@/lib/use-journey";
 import Chrome from "./chrome";
 const phaseLabels: Record<string, string> = {
@@ -91,6 +93,8 @@ export default function Patient({
         </section>
       ) : view === "explanation" ? (
         <AskCarePath id={id} snapshot={s} />
+      ) : isDischarged(s) ? (
+        <Discharge id={id} snapshot={s} />
       ) : (
         <>
           <div className="grid">

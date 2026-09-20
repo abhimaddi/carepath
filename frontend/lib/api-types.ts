@@ -109,6 +109,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journeys/{id}/discharge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discharge Read */
+        get: operations["discharge_read_api_v1_journeys__id__discharge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/discharge/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discharge Source */
+        post: operations["discharge_source_api_v1_journeys__id__discharge_source_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/discharge/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discharge Generate */
+        post: operations["discharge_generate_api_v1_journeys__id__discharge_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journeys/{id}/ask": {
         parameters: {
             query?: never;
@@ -343,6 +394,18 @@ export interface components {
             /** Journey Revision */
             journey_revision: number;
         };
+        /** BodyRegion */
+        BodyRegion: {
+            /** Text */
+            text: string;
+            /** Source Quote */
+            source_quote: string;
+            /**
+             * Region
+             * @enum {string}
+             */
+            region: "head" | "chest" | "abdomen" | "pelvis" | "left_arm" | "right_arm" | "left_leg" | "right_leg" | "general";
+        };
         /** ConversationTurn */
         ConversationTurn: {
             /**
@@ -361,6 +424,70 @@ export interface components {
             encounter_id: string | null;
             /** Fhir Destination */
             fhir_destination: string;
+        };
+        /** DischargeGenerateInput */
+        DischargeGenerateInput: {
+            /** Source Fingerprint */
+            source_fingerprint: string;
+        };
+        /** DischargeGuide */
+        DischargeGuide: {
+            summary?: components["schemas"]["GroundedText"] | null;
+            care_team_message?: components["schemas"]["GroundedText"] | null;
+            /** Medications */
+            medications?: components["schemas"]["Medication"][] | null;
+            /** Home Care */
+            home_care?: components["schemas"]["GroundedText"][] | null;
+            /** Follow Up */
+            follow_up?: components["schemas"]["FollowUp"][] | null;
+            /** Warning Signs */
+            warning_signs?: components["schemas"]["GroundedText"][] | null;
+            body_region?: components["schemas"]["BodyRegion"] | null;
+        };
+        /** DischargeTextInput */
+        DischargeTextInput: {
+            /** Text */
+            text: string;
+        };
+        /** DischargeView */
+        DischargeView: {
+            /** Source Type */
+            source_type?: ("fhir" | "patient_text") | null;
+            /** Source Text */
+            source_text?: string | null;
+            /** Source Fingerprint */
+            source_fingerprint?: string | null;
+            /**
+             * Patient Text Saved
+             * @default false
+             */
+            patient_text_saved: boolean;
+            /** Status */
+            status?: ("pending" | "ready" | "failed") | null;
+            /**
+             * Generating
+             * @default false
+             */
+            generating: boolean;
+            guide?: components["schemas"]["DischargeGuide"] | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** FollowUp */
+        FollowUp: {
+            /** Text */
+            text: string;
+            /** Source Quote */
+            source_quote: string;
+            /** Timing */
+            timing?: string | null;
+        };
+        /** GroundedText */
+        GroundedText: {
+            /** Text */
+            text: string;
+            /** Source Quote */
+            source_quote: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -432,6 +559,15 @@ export interface components {
             encounter_id: string;
             /** Encounter Token */
             encounter_token: string;
+        };
+        /** Medication */
+        Medication: {
+            /** Text */
+            text: string;
+            /** Source Quote */
+            source_quote: string;
+            /** Name */
+            name: string;
         };
         /** Milestone */
         Milestone: {
@@ -515,6 +651,8 @@ export interface components {
         };
         /** Snapshot */
         Snapshot: {
+            /** Discharge Source Version */
+            discharge_source_version?: string | null;
             /**
              * Scenario Version
              * @default maya-v1
@@ -756,6 +894,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discharge_read_api_v1_journeys__id__discharge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discharge_source_api_v1_journeys__id__discharge_source_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DischargeTextInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discharge_generate_api_v1_journeys__id__discharge_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DischargeGenerateInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
                 };
             };
             /** @description Validation Error */

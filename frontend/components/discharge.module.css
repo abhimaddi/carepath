@@ -1,0 +1,124 @@
+.panel {
+  max-width: 620px;
+  margin: 16px auto;
+  padding: 24px;
+  background: white;
+  border: 1px solid #dce5e2;
+  border-radius: 16px;
+}
+.panel h2 {
+  font-size: 26px;
+  margin: 12px 0;
+}
+.panel h3 {
+  font-size: 22px;
+  margin: 18px 0;
+}
+.panel p {
+  line-height: 1.65;
+}
+.panel label {
+  display: block;
+  line-height: 1.6;
+  margin: 14px 0;
+}
+.panel textarea {
+  width: 100%;
+  resize: vertical;
+}
+.panel button {
+  cursor: pointer;
+}
+.panel button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.story {
+  margin: 24px 0;
+}
+.story article {
+  min-height: 260px;
+}
+.story h3:focus {
+  outline: none;
+}
+.explanation {
+  font-size: 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.progress {
+  display: flex;
+  gap: 5px;
+}
+.progress button {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  border: 0;
+  background: linear-gradient(#dbe7e2, #dbe7e2) center/100% 4px no-repeat;
+}
+.progress button[aria-current] {
+  background-image: linear-gradient(#277263, #277263);
+}
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+}
+.controls span {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.original {
+  margin: 24px 0;
+  border-top: 1px solid #dce5e2;
+  padding-top: 16px;
+}
+.original p,
+.panel blockquote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.panel summary {
+  cursor: pointer;
+  line-height: 1.6;
+}
+.panel blockquote {
+  margin: 12px 0;
+  padding-left: 12px;
+  border-left: 3px solid #b7cdc4;
+}
+.journey {
+  padding: 0;
+  list-style: none;
+  margin: 24px 0;
+}
+.journey li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e7eeeb;
+}
+.journey li > span {
+  color: #277263;
+}
+.journey small {
+  display: block;
+  margin-top: 6px;
+  color: #61786f;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .panel {
+    padding: 18px;
+  }
+  .panel h2 {
+    font-size: 24px;
+  }
+  .controls .action {
+    padding: 10px;
+  }
+}

@@ -325,9 +325,12 @@ def validate_generation(raw, context):
 
 
 async def answer_question(
-    snapshot, question, provider: ExplanationProvider | None = None, history=None
+    snapshot, question, provider: ExplanationProvider | None = None, history=None, discharge=None
 ):
     history = safe_history(snapshot, history)
+    if snapshot.get("encounter_status") == "finished" and discharge is not None:
+        from .discharge_advocate import answer_discharge_question
+        return await answer_discharge_question(snapshot, question, discharge, history, provider)
     result = fallback_with_history(snapshot, question, history)
     context = journey_context(snapshot)
     s = settings()

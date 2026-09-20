@@ -6,6 +6,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     create_engine,
 )
@@ -150,4 +151,22 @@ class Consultation(Base):
     request: Mapped[dict] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String, default="received")
     response: Mapped[str | None] = mapped_column(String, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DischargeRecord(Base):
+    __tablename__ = "discharge_records"
+    encounter_id: Mapped[str] = mapped_column(ForeignKey("encounters.id"), primary_key=True)
+    patient_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fhir_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fhir_references: Mapped[list] = mapped_column(JSON, default=list)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_fingerprint: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="pending")
+    guide: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    attempt_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
