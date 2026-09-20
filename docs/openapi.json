@@ -104,6 +104,45 @@
         }
       }
     },
+    "/v1/journey-status": {
+      "post": {
+        "summary": "Machine Journey Status",
+        "description": "Read committed deterministic workflow state with service and encounter authorization.",
+        "operationId": "machine_journey_status_v1_journey_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JourneyStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/journeys/{id}": {
       "get": {
         "summary": "Journey",
@@ -210,7 +249,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AdvocateAnswer"
+                }
               }
             }
           },
@@ -538,28 +579,153 @@
         ],
         "title": "ActionInput"
       },
-      "AskInput": {
+      "AdvocateAnswer": {
         "properties": {
           "question_id": {
             "type": "string",
-            "enum": [
-              "why_waiting",
-              "what_next",
-              "patient_action"
-            ],
             "title": "Question Id"
           },
-          "journey_revision": {
+          "revision": {
             "type": "integer",
-            "title": "Journey Revision"
+            "title": "Revision"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "what_next": {
+            "type": "string",
+            "title": "What Next"
+          },
+          "patient_instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Instruction"
+          },
+          "supporting_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supporting Node Ids"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "provider"
+            ],
+            "title": "Mode"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback"
           }
         },
         "type": "object",
         "required": [
           "question_id",
+          "revision",
+          "answer",
+          "what_next",
+          "patient_instruction",
+          "supporting_node_ids",
+          "mode",
+          "fallback"
+        ],
+        "title": "AdvocateAnswer"
+      },
+      "AskInput": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationTurn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "History"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "current_wait",
+                  "why_waiting",
+                  "what_next",
+                  "patient_action",
+                  "recent_progress"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "journey_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Journey Revision"
+          }
+        },
+        "type": "object",
+        "required": [
           "journey_revision"
         ],
         "title": "AskInput"
+      },
+      "ConversationTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "patient",
+              "advocate"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1400,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "supporting_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Supporting Node Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "ConversationTurn"
       },
       "HTTPValidationError": {
         "properties": {
@@ -573,6 +739,252 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "JourneyContext": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyNode"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "expected_next_steps": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Expected Next Steps"
+          },
+          "ready_steps": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Ready Steps"
+          },
+          "status_available": {
+            "type": "boolean",
+            "title": "Status Available"
+          },
+          "current_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Milestone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wait_reason": {
+            "items": {
+              "$ref": "#/components/schemas/WaitReason"
+            },
+            "type": "array",
+            "title": "Wait Reason"
+          },
+          "completed_steps": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Completed Steps"
+          },
+          "active_steps": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Active Steps"
+          },
+          "blocked_steps": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Blocked Steps"
+          },
+          "next_steps": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Next Steps"
+          },
+          "patient_actions": {
+            "items": {
+              "$ref": "#/components/schemas/PatientAction"
+            },
+            "type": "array",
+            "title": "Patient Actions"
+          },
+          "recent_progress": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Recent Progress"
+          },
+          "safe_instructions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Safe Instructions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status_available"
+        ],
+        "title": "JourneyContext"
+      },
+      "JourneyNode": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "unknown": {
+            "type": "boolean",
+            "title": "Unknown",
+            "default": false
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dependencies"
+          },
+          "order_recorded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Recorded"
+          },
+          "recorded_state": {
+            "type": "string",
+            "title": "Recorded State"
+          },
+          "patient_action_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Action Required"
+          },
+          "safe_instructions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Safe Instructions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "status",
+          "recorded_state"
+        ],
+        "title": "JourneyNode"
+      },
+      "JourneyStatusInput": {
+        "properties": {
+          "encounter_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Encounter Id"
+          },
+          "encounter_token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Encounter Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "encounter_id",
+          "encounter_token"
+        ],
+        "title": "JourneyStatusInput"
+      },
+      "Milestone": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "unknown": {
+            "type": "boolean",
+            "title": "Unknown",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "status"
+        ],
+        "title": "Milestone"
       },
       "NodeView": {
         "properties": {
@@ -631,6 +1043,34 @@
           "unknown": {
             "type": "boolean",
             "title": "Unknown"
+          },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dependencies"
+          },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible",
+            "default": true
+          },
+          "patient_action_required": {
+            "type": "boolean",
+            "title": "Patient Action Required",
+            "default": false
+          },
+          "patient_instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Instruction"
           }
         },
         "type": "object",
@@ -645,6 +1085,24 @@
           "unknown"
         ],
         "title": "NodeView"
+      },
+      "PatientAction": {
+        "properties": {
+          "step_key": {
+            "type": "string",
+            "title": "Step Key"
+          },
+          "instruction": {
+            "type": "string",
+            "title": "Instruction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step_key",
+          "instruction"
+        ],
+        "title": "PatientAction"
       },
       "ResetInput": {
         "properties": {
@@ -706,6 +1164,21 @@
       },
       "Snapshot": {
         "properties": {
+          "scenario_version": {
+            "type": "string",
+            "title": "Scenario Version",
+            "default": "maya-v1"
+          },
+          "journey_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JourneyContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "encounter_id": {
             "type": "string",
             "title": "Encounter Id"
@@ -877,6 +1350,26 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitReason": {
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/Milestone"
+          },
+          "prerequisites": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Prerequisites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "prerequisites"
+        ],
+        "title": "WaitReason"
       }
     }
   }

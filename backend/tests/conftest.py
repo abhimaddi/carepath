@@ -4,6 +4,7 @@ from pathlib import Path
 os.environ.update(
     DATABASE_URL=os.environ.get("TEST_DATABASE_URL", "sqlite://"),
     WORKER_ENABLED="false",
+    ADVOCATE_PROVIDER="deterministic",
     STAFF_TOKEN="test-staff",
     SESSION_SECRET="test-signing-secret",
     WEBHOOK_SECRET="test-hook",

@@ -14,7 +14,8 @@ from .db import (
     now,
     uid,
 )
-from .journey import project, DEPS, code, consultation_authorized
+from .journey import project, code, consultation_authorized
+from .scenarios import get_scenario
 from .fhir import fhir
 from .config import settings
 from .locks import encounter_locks
@@ -66,7 +67,8 @@ async def _process_event(event_id, gateway=None):
             db.commit()
             return
         resources = await gateway.resources(encounter.fhir_id, encounter.patient_id)
-        snapshot = project(resources)
+        scenario = get_scenario(encounter.scenario_version)
+        snapshot = project(resources, scenario)
         # Sources are retained internally, never exposed to patient endpoints.
         for n in snapshot["nodes"]:
             node = db.scalar(
@@ -84,11 +86,9 @@ async def _process_event(event_id, gateway=None):
             for source in sources:
                 db.add(Source(node_id=node.id, **source))
         if not db.scalar(select(Edge).where(Edge.encounter_id == encounter.id)):
-            for target, deps in DEPS.items():
-                for source in deps:
-                    db.add(
-                        Edge(encounter_id=encounter.id, source=source, target=target)
-                    )
+            for step in scenario.ordered():
+                for source in step.dependencies:
+                    db.add(Edge(encounter_id=encounter.id, source=source, target=step.key))
         old = {
             k: v
             for k, v in encounter.snapshot.items()
@@ -140,7 +140,7 @@ async def _process_event(event_id, gateway=None):
         }
         orders.get("consultation", {})
         ready = (
-            next(n for n in snapshot["nodes"] if n["key"] == "consultation")["status"]
+            next((n for n in snapshot["nodes"] if n["key"] == "consultation"), {}).get("status")
             == "pending"
         )
         if (

@@ -1,0 +1,106 @@
+name: carepath-agents
+x-image: &image
+  image: carepath-agents:local
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: carepath
+      POSTGRES_DB: carepath
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U carepath -d carepath']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *image
+    command: [alembic, -c, backend/alembic.ini, upgrade, head]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      WORKER_ENABLED: 'false'
+    depends_on:
+      postgres:
+        condition: service_healthy
+  advocate:
+    <<: *image
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      MEDPLUM_BASE_URL: ${MEDPLUM_BASE_URL:-}
+      MEDPLUM_PROJECT_ID: ${MEDPLUM_PROJECT_ID:-}
+      MEDPLUM_CLIENT_ID: ${MEDPLUM_CLIENT_ID:-}
+      MEDPLUM_CLIENT_SECRET: ${MEDPLUM_CLIENT_SECRET:-}
+      PUBLIC_APP_ORIGIN: https://app.trycarepath.us
+      PUBLIC_API_ORIGIN: https://advocate.trycarepath.us
+      PUBLIC_WEBHOOK_URL: https://advocate.trycarepath.us/api/v1/webhooks/fhir
+      ADVOCATE_HOST: advocate.trycarepath.us
+      SPECIALIST_HOST: specialist.trycarepath.us
+      ADVOCATE_SERVICE_TOKEN: ${ADVOCATE_SERVICE_TOKEN:?Set ADVOCATE_SERVICE_TOKEN}
+      SPECIALIST_SERVICE_TOKEN: ${SPECIALIST_SERVICE_TOKEN:?Set SPECIALIST_SERVICE_TOKEN}
+      STAFF_TOKEN: ${STAFF_TOKEN:?Set STAFF_TOKEN}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Set WEBHOOK_SECRET}
+      WORKER_ENABLED: ${WORKER_ENABLED:-false}
+      ANS_MODE: ${ANS_MODE:-disabled}
+      ANS_BASE_URL: https://api.godaddy.com
+      ANS_ADVOCATE_AGENT_ID: 71b0fac4-44bd-4264-907c-6fe8d85d2e72
+      ANS_SPECIALIST_AGENT_ID: bf63f0ae-1836-4d38-925c-be7186701ea4
+      ANS_API_KEY: ${ANS_API_KEY:-}
+      ANS_API_SECRET: ${ANS_API_SECRET:-}
+      ANS_OAUTH_TOKEN: ${ANS_OAUTH_TOKEN:-}
+      ANS_EXECUTABLE: /usr/local/bin/ansbridge
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  specialist:
+    <<: *image
+    restart: unless-stopped
+    command: [uvicorn, 'app.specialist:service', --host, 0.0.0.0, --port, '8000', --workers, '1']
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      SPECIALIST_SERVICE_TOKEN: ${SPECIALIST_SERVICE_TOKEN:?Set SPECIALIST_SERVICE_TOKEN}
+      SPECIALIST_HOST: specialist.trycarepath.us
+      WORKER_ENABLED: 'false'
+      ANS_MODE: disabled
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/.well-known/agent-card.json', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./runtime/nginx:/etc/nginx/conf.d:ro
+      - ./runtime/tls:/etc/carepath/tls:ro
+      - ./runtime/letsencrypt:/etc/carepath/letsencrypt:ro
+      - ./runtime/acme:/var/www/acme:ro
+    depends_on:
+      advocate:
+        condition: service_healthy
+      specialist:
+        condition: service_healthy
+  certbot:
+    image: certbot/certbot:v5.8.0
+    profiles: [certificates]
+    volumes:
+      - ./runtime/letsencrypt:/etc/letsencrypt
+      - ./runtime/acme:/var/www/acme
+volumes:
+  postgres:

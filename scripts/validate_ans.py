@@ -18,7 +18,9 @@ def configuration_errors(s):
         for key in ("ans_base_url", "ans_executable", "specialist_service_token")
         if not getattr(s, key)
     ]
-    if not s.ans_oauth_token and not (s.ans_api_key and s.ans_api_secret):
+    if not s.ans_oauth_token and not (
+        s.ans_api_key and (s.ans_api_secret or ":" in s.ans_api_key)
+    ):
         missing.append("ANS_OAUTH_TOKEN or ANS_API_KEY + ANS_API_SECRET")
     errors = ["Missing: " + ", ".join(missing)] if missing else []
     if s.ans_base_url:

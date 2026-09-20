@@ -7,8 +7,7 @@ import {
   MessageCircle,
   Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import AskCarePath from "./ask-carepath";
 import { useJourney } from "@/lib/use-journey";
 import Chrome from "./chrome";
 const phaseLabels: Record<string, string> = {
@@ -20,6 +19,8 @@ const phaseLabels: Record<string, string> = {
   processing: "Processing",
   "awaiting-report": "Awaiting report",
   "request-sent": "Request sent",
+  acknowledged: "Request acknowledged",
+  "specialist-input-received": "Specialist input received",
 };
 export default function Patient({
   id,
@@ -29,32 +30,6 @@ export default function Patient({
   view?: string;
 }) {
   const { snapshot: s, connection, error } = useJourney(id);
-  const [answer, setAnswer] = useState<{
-    revision: number;
-    answer: string;
-    what_next: string;
-    patient_instruction: string | null;
-  } | null>(null);
-  useEffect(() => {
-    let active = true;
-    if (s && view === "explanation") {
-      setAnswer(null);
-      api<typeof answer>(`/journeys/${id}/ask`, {
-        method: "POST",
-        body: JSON.stringify({
-          question_id: "why_waiting",
-          journey_revision: s.revision,
-        }),
-      })
-        .then((a) => {
-          if (active) setAnswer(a);
-        })
-        .catch(() => {});
-    }
-    return () => {
-      active = false;
-    };
-  }, [id, s?.revision, view]);
   if (!s)
     return (
       <Chrome status={connection}>
@@ -78,11 +53,9 @@ export default function Patient({
   const description =
     s.current_status === "unavailable"
       ? "Ask your care team for the latest update."
-      : current?.key === "imaging_report"
-        ? "Your scan is complete. Your imaging report is the next recorded step."
-        : completed.length
-          ? `${completed[completed.length - 1].label} is complete. We’ll update you when your care moves forward.`
-          : "Your care team will update your progress as each step happens.";
+      : completed.length
+        ? `${completed[completed.length - 1].label} is complete. We’ll update you when your care moves forward.`
+        : "Your care team will update your progress as each step happens.";
   return (
     <Chrome
       status={
@@ -92,7 +65,7 @@ export default function Patient({
       }
     >
       <div className="intro">
-        <div className="eyebrow">Your visit · Emergency department</div>
+        <div className="eyebrow">Your visit</div>
         <h1>Hello, {s.patient_display_name.split(" ")[0]}.</h1>
         <p className="muted">
           You’re in the right place to see what’s happening.
@@ -100,7 +73,7 @@ export default function Patient({
       </div>
       <nav className="nav">
         <a href={`/patient/${id}`}>Your journey</a>
-        <a href={`/patient/${id}/explanation`}>Your questions</a>
+        <a href={`/patient/${id}/explanation`}>Ask CarePath</a>
         <a href={`/patient/${id}/team`}>Care team</a>
       </nav>
       {view === "team" ? (
@@ -117,28 +90,7 @@ export default function Patient({
           ))}
         </section>
       ) : view === "explanation" ? (
-        <section className="card">
-          <a className="back" href={`/patient/${id}`}>
-            ← Back to your journey
-          </a>
-          <h2>Why am I waiting?</h2>
-          <p>
-            {answer?.revision === s.revision
-              ? answer.answer
-              : "Updating your explanation…"}
-          </p>
-          <p>{description}</p>
-          <h2>What happens next?</h2>
-          <p>
-            {answer?.revision === s.revision
-              ? answer.what_next
-              : "Your care team will determine the next step."}
-          </p>
-          <h2>Do I need to do anything?</h2>
-          <p>
-            {s.patient_instruction || "Ask your care team for instructions."}
-          </p>
-        </section>
+        <AskCarePath id={id} snapshot={s} />
       ) : (
         <>
           <div className="grid">
@@ -159,7 +111,7 @@ export default function Patient({
                   <span>
                     {s.patient_action_required === false ? (
                       <>
-                        <strong>Nothing for you to do right now.</strong>
+                        <strong>No specific action is recorded for you.</strong>
                         <br />
                       </>
                     ) : null}
@@ -171,7 +123,7 @@ export default function Patient({
               <div className="actions">
                 <a className="action" href={`/patient/${id}/explanation`}>
                   <MessageCircle size={18} />
-                  Why am I waiting?
+                  Ask CarePath
                   <ArrowRight size={15} />
                 </a>
                 <a className="action" href={`/patient/${id}/explanation`}>
@@ -187,14 +139,7 @@ export default function Patient({
               </div>
               <ol className="timeline">
                 {s.nodes
-                  .filter(
-                    (n) =>
-                      !["discharge_preparation", "discharged"].includes(
-                        n.key,
-                      ) ||
-                      s.nodes.find((x) => x.key === "clinician_follow_up")
-                        ?.status === "completed",
-                  )
+                  .filter((n) => n.visible !== false)
                   .map((n) => (
                     <li
                       key={n.key}

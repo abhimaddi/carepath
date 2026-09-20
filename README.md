@@ -224,3 +224,9 @@ Application endpoints use `/api/v1`. Patient access uses encounter-scoped sessio
 - [Live infrastructure verification](docs/live-infrastructure.md)
 - [ANS integration](docs/ans.md)
 - [Generated OpenAPI contract](docs/openapi.json)
+
+### Live local frontend
+
+Run `.venv/bin/python scripts/run_live_frontend.py` from the repository root. It builds the live frontend in `.next-live`, using the backend's configured `PUBLIC_APP_ORIGIN` and `PUBLIC_API_ORIGIN`, without passing backend secrets to the frontend. The fixture build remains separate. When a loopback host alias is used (for example `localhost:3200` instead of the configured `127.0.0.1:3200`), Next.js redirects to the configured origin before login. This keeps credentialed CORS and session cookies on the same site. Backend CORS deliberately remains restricted to the configured frontend origin.
+
+`node scripts/verify_live_login.cjs` tests the alias redirect, real staff sign-in form, and an authenticated read of the existing live sponsor encounter; it does not reset or advance the visit.

@@ -1,37 +1,6 @@
 """Pure workflow projection. No network, database, or model calls."""
 
-KEYS = [
-    "check_in",
-    "triage",
-    "evaluation",
-    "bloodwork",
-    "ct_scan",
-    "imaging_report",
-    "consultation",
-    "clinician_follow_up",
-    "discharge_preparation",
-    "discharged",
-]
-LABELS = dict(
-    zip(
-        KEYS,
-        [
-            "Check-in",
-            "Triage",
-            "Clinician evaluation",
-            "Bloodwork",
-            "CT scan",
-            "Imaging report",
-            "Specialist input",
-            "Care team follow-up",
-            "Discharge preparation",
-            "Discharged",
-        ],
-    )
-)
-DEPS = {k: [KEYS[i - 1]] if i else [] for i, k in enumerate(KEYS)}
-DEPS["clinician_follow_up"] = ["bloodwork", "imaging_report", "consultation"]
-CODE_SYSTEM = "https://trycarepath.us/fhir/CodeSystem/workflow"
+from .scenarios import CODE_SYSTEM, MAYA, Scenario
 
 
 def code(r):
@@ -45,7 +14,8 @@ def code(r):
     )
 
 
-def project(resources):
+def project(resources, scenario: Scenario = MAYA):
+    steps = scenario.ordered()
     tasks = {code(r): r for r in resources if r["resourceType"] == "Task"}
     orders = {code(r): r for r in resources if r["resourceType"] == "ServiceRequest"}
     reports = {code(r): r for r in resources if r["resourceType"] == "DiagnosticReport"}
@@ -60,16 +30,19 @@ def project(resources):
         "completed": "completed",
         "cancelled": "cancelled",
     }
-    for key in KEYS:
-        t = tasks.get(key)
+    for definition in steps:
+        key = definition.key
+        t = tasks.get(definition.task_code)
         evidence = [t] if t else []
         status = status_map.get(t.get("status"), "blocked") if t else "not_started"
-        phase = (
-            t.get("businessStatus", {}).get("text") or t.get("status") if t else None
-        )
+        business_phase = (t or {}).get("businessStatus", {}).get("text")
+        phase = business_phase or (t or {}).get("status")
         unknown = bool(t and t.get("status") not in status_map)
-        if key in ("bloodwork", "ct_scan", "consultation"):
-            order = orders.get(key)
+        if business_phase and business_phase not in definition.phases:
+            # Free-text FHIR business status is not approved patient instruction/content.
+            phase, unknown = None, True
+        if definition.order_code:
+            order = orders.get(definition.order_code)
             if order:
                 evidence.append(order)
             if t and not order:
@@ -78,11 +51,11 @@ def project(resources):
                 status = "cancelled"
             elif order and order.get("status") not in ("active", "completed"):
                 status, unknown = "blocked", True
-        if key in ("bloodwork", "imaging_report"):
-            report = reports.get(key)
+        if definition.report_code:
+            report = reports.get(definition.report_code)
             if report:
                 evidence.append(report)
-            source_order = orders.get("bloodwork" if key == "bloodwork" else "ct_scan")
+            source_order = orders.get(definition.report_order_code)
             report_matches = bool(
                 source_order
                 and {"reference": "ServiceRequest/" + source_order["id"]}
@@ -96,19 +69,23 @@ def project(resources):
                 and status != "cancelled"
             ):
                 status = "completed"
-            elif key == "bloodwork" and status == "completed":
+            elif status == "completed":
                 status, phase = "pending", "awaiting-report"
             elif (
-                key == "imaging_report"
-                and tasks.get("ct_scan", {}).get("status") == "completed"
+                definition.pending_after_task
+                and tasks.get(definition.pending_after_task, {}).get("status")
+                == "completed"
             ):
                 status, phase = "pending", "awaiting-report"
-        if key == "discharged" and encounter.get("status") == "finished":
+        if (
+            definition.encounter_complete_status
+            and encounter.get("status") == definition.encounter_complete_status
+        ):
             status = "completed"
             evidence.append(encounter)
         blockers = [
             d
-            for d in DEPS[key]
+            for d in definition.dependencies
             if next(n for n in nodes if n["key"] == d)["status"] != "completed"
         ]
         if status in ("ready", "pending") and blockers:
@@ -120,12 +97,35 @@ def project(resources):
         nodes.append(
             dict(
                 key=key,
-                label=LABELS[key],
+                label=definition.label,
+                description=definition.description,
+                order_recorded=bool(
+                    definition.order_code
+                    and orders.get(definition.order_code, {}).get("intent") == "order"
+                    and orders.get(definition.order_code, {}).get("status")
+                    in ("active", "completed")
+                ),
+                dependencies=list(definition.dependencies),
+                aliases=list(definition.aliases),
+                patient_action_required=bool(
+                    definition.patient_instruction
+                    and status in definition.action_statuses
+                    and not unknown
+                ),
+                patient_instruction=definition.patient_instruction
+                if status in definition.action_statuses and not unknown
+                else None,
+                visible=True,
                 status=status,
                 phase=phase,
                 blocker_keys=blockers if status == "blocked" else [],
                 started_at=period.get("start"),
-                completed_at=period.get("end"),
+                completed_at=period.get("end")
+                or (
+                    reports.get(definition.report_code, {}).get("issued")
+                    if status == "completed"
+                    else None
+                ),
                 unknown=unknown,
                 sources=[
                     {
@@ -135,6 +135,11 @@ def project(resources):
                     for r in evidence
                 ],
             )
+        )
+    by_key = {n["key"]: n for n in nodes}
+    for definition in steps:
+        by_key[definition.key]["visible"] = all(
+            by_key[d]["status"] == "completed" for d in definition.visible_after
         )
     active = next(
         (n for n in nodes if n["status"] in ("ready", "pending", "in_progress")), None
@@ -147,18 +152,6 @@ def project(resources):
     done = encounter.get("status") == "finished"
     current = active["key"] if active else None
     unknown = any(n["unknown"] for n in nodes)
-    next_step = (
-        next(
-            (
-                n["key"]
-                for n in nodes[KEYS.index(current) + 1 :]
-                if n["status"] not in ("completed", "cancelled", "not_started")
-            ),
-            None,
-        )
-        if current
-        else None
-    )
     patient = next((r for r in resources if r["resourceType"] == "Patient"), {})
     name = patient.get("name", [{}])[0]
     display = (
@@ -166,7 +159,8 @@ def project(resources):
         or " ".join(name.get("given", []) + [name.get("family", "")]).strip()
         or "Your visit"
     )
-    return dict(
+    snapshot = dict(
+        scenario_version=scenario.version,
         patient_display_name=display,
         encounter_status=encounter["status"],
         current_step=current,
@@ -176,17 +170,24 @@ def project(resources):
             "completed" if done else active["status"] if active else "awaiting_update"
         ),
         current_blocker=current,
-        next_step=next_step,
+        next_step=None,
         blockers=[
             n["key"] for n in nodes if n["status"] in ("pending", "blocked", "ready")
         ],
-        patient_action_required=None if unknown else (True if done else False),
+        patient_action_required=None
+        if unknown
+        else any(n["patient_action_required"] for n in nodes),
         patient_instruction=None
         if unknown
         else (
-            "Follow the discharge instructions provided by your care team."
-            if done
-            else "Remain available and follow instructions from your care team."
+            next(
+                (
+                    n["patient_instruction"]
+                    for n in nodes
+                    if n["patient_action_required"]
+                ),
+                scenario.safe_instruction,
+            )
         ),
         nodes=nodes,
         team=[
@@ -201,36 +202,44 @@ def project(resources):
         + [
             {
                 "name": t["owner"].get("display", "Specialist service"),
-                "role": "Specialist",
+                "role": next(
+                    d.owner_role
+                    for d in steps
+                    if d.task_code == code(t) and d.owner_role
+                ),
                 "status": t["status"],
             }
             for t in tasks.values()
-            if code(t) == "consultation" and t.get("owner")
+            if any(d.task_code == code(t) and d.owner_role for d in steps)
+            and t.get("owner")
         ],
     )
 
+    from .journey_queries import journey_context
+
+    context = journey_context(snapshot)
+    snapshot["journey_context"] = context
+    snapshot["current_blocker"] = (
+        context["current_wait"]["key"] if context["current_wait"] else None
+    )
+    snapshot["blockers"] = list(
+        dict.fromkeys(
+            p["key"]
+            for reason in context["wait_reason"]
+            for p in reason["prerequisites"]
+        )
+    )
+    snapshot["next_step"] = (
+        context["next_steps"][0]["key"] if context["next_steps"] else None
+    )
+    return snapshot
+
 
 def explain(snapshot, question):
-    key = snapshot["current_step"]
-    if snapshot["current_status"] == "unavailable":
-        text = "Your current status is unavailable. Ask your care team for an update."
-    elif snapshot["encounter_status"] == "finished":
-        text = "Your visit is complete. Follow the instructions provided by your care team."
-    elif key:
-        text = f"You're currently {'receiving' if snapshot['current_status'] == 'in_progress' else 'waiting for'} {LABELS[key].lower()}."
-    else:
-        text = "Your recorded steps are complete. We are waiting for your care team’s next update."
-    upcoming = snapshot.get("next_step")
-    return {
-        "question_id": question,
-        "revision": snapshot["revision"],
-        "answer": text,
-        "what_next": f"The next recorded step is {LABELS[upcoming].lower()}."
-        if upcoming
-        else "Your care team will determine the next step.",
-        "patient_instruction": snapshot["patient_instruction"],
-        "supporting_node_ids": [key] if key else [],
-    }
+    # Backward-compatible deterministic entry point; no provider calls here.
+    from .advocate import deterministic_answer
+
+    return deterministic_answer(snapshot, question)
 
 
 def consultation_authorized(resources):

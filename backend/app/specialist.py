@@ -29,13 +29,23 @@ def service_auth(request: Request):
         raise HTTPException(401, "Service authentication required")
 
 
+@service.get("/", include_in_schema=False)
 @service.get("/.well-known/agent-card.json")
 def card():
     return {
         "name": "CarePath Specialist",
         "url": f"https://{settings().specialist_host}",
         "version": "1.0.0",
+        "protocol": "HTTP-API",
         "capabilities": ["specialist_consultation"],
+        "functions": [
+            {
+                "id": "specialist_consultation",
+                "method": "POST",
+                "path": "/v1/consultations",
+            }
+        ],
+        "authentication": {"scheme": "Bearer"},
         "synthetic": True,
     }
 

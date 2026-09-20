@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/journey-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Machine Journey Status
+         * @description Read committed deterministic workflow state with service and encounter authorization.
+         */
+        post: operations["machine_journey_status_v1_journey_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journeys/{id}": {
         parameters: {
             query?: never;
@@ -270,20 +290,137 @@ export interface components {
             /** Expected Revision */
             expected_revision: number;
         };
-        /** AskInput */
-        AskInput: {
+        /** AdvocateAnswer */
+        AdvocateAnswer: {
+            /** Question Id */
+            question_id: string;
+            /** Revision */
+            revision: number;
+            /** Answer */
+            answer: string;
+            /** What Next */
+            what_next: string;
+            /** Patient Instruction */
+            patient_instruction: string | null;
+            /** Supporting Node Ids */
+            supporting_node_ids: string[];
             /**
-             * Question Id
+             * Mode
              * @enum {string}
              */
-            question_id: "why_waiting" | "what_next" | "patient_action";
+            mode: "deterministic" | "provider";
+            /** Fallback */
+            fallback: boolean;
+        };
+        /** AskInput */
+        AskInput: {
+            /** History */
+            history?: components["schemas"]["ConversationTurn"][];
+            /** Question Id */
+            question_id?: ("current_wait" | "why_waiting" | "what_next" | "patient_action" | "recent_progress") | null;
+            /** Question */
+            question?: string | null;
             /** Journey Revision */
             journey_revision: number;
+        };
+        /** ConversationTurn */
+        ConversationTurn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "patient" | "advocate";
+            /** Text */
+            text: string;
+            /** Supporting Node Ids */
+            supporting_node_ids?: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** JourneyContext */
+        JourneyContext: {
+            /** Nodes */
+            nodes?: components["schemas"]["JourneyNode"][];
+            /** Expected Next Steps */
+            expected_next_steps?: components["schemas"]["Milestone"][];
+            /** Ready Steps */
+            ready_steps?: components["schemas"]["Milestone"][];
+            /** Status Available */
+            status_available: boolean;
+            current_wait?: components["schemas"]["Milestone"] | null;
+            /** Wait Reason */
+            wait_reason?: components["schemas"]["WaitReason"][];
+            /** Completed Steps */
+            completed_steps?: components["schemas"]["Milestone"][];
+            /** Active Steps */
+            active_steps?: components["schemas"]["Milestone"][];
+            /** Blocked Steps */
+            blocked_steps?: components["schemas"]["Milestone"][];
+            /** Next Steps */
+            next_steps?: components["schemas"]["Milestone"][];
+            /** Patient Actions */
+            patient_actions?: components["schemas"]["PatientAction"][];
+            /** Recent Progress */
+            recent_progress?: components["schemas"]["Milestone"][];
+            /** Safe Instructions */
+            safe_instructions?: string[];
+        };
+        /** JourneyNode */
+        JourneyNode: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Status */
+            status: string;
+            /** Phase */
+            phase?: string | null;
+            /**
+             * Unknown
+             * @default false
+             */
+            unknown: boolean;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Dependencies */
+            dependencies?: string[];
+            /** Order Recorded */
+            order_recorded?: boolean | null;
+            /** Recorded State */
+            recorded_state: string;
+            /** Patient Action Required */
+            patient_action_required?: boolean | null;
+            /** Safe Instructions */
+            safe_instructions?: string[];
+        };
+        /** JourneyStatusInput */
+        JourneyStatusInput: {
+            /** Encounter Id */
+            encounter_id: string;
+            /** Encounter Token */
+            encounter_token: string;
+        };
+        /** Milestone */
+        Milestone: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Status */
+            status: string;
+            /** Phase */
+            phase?: string | null;
+            /**
+             * Unknown
+             * @default false
+             */
+            unknown: boolean;
         };
         /** NodeView */
         NodeView: {
@@ -303,6 +440,27 @@ export interface components {
             completed_at: string | null;
             /** Unknown */
             unknown: boolean;
+            /** Dependencies */
+            dependencies?: string[];
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
+            /**
+             * Patient Action Required
+             * @default false
+             */
+            patient_action_required: boolean;
+            /** Patient Instruction */
+            patient_instruction?: string | null;
+        };
+        /** PatientAction */
+        PatientAction: {
+            /** Step Key */
+            step_key: string;
+            /** Instruction */
+            instruction: string;
         };
         /** ResetInput */
         ResetInput: {
@@ -330,6 +488,12 @@ export interface components {
         };
         /** Snapshot */
         Snapshot: {
+            /**
+             * Scenario Version
+             * @default maya-v1
+             */
+            scenario_version: string;
+            journey_context?: components["schemas"]["JourneyContext"] | null;
             /** Encounter Id */
             encounter_id: string;
             /** Run Id */
@@ -379,6 +543,12 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WaitReason */
+        WaitReason: {
+            step: components["schemas"]["Milestone"];
+            /** Prerequisites */
+            prerequisites: components["schemas"]["Milestone"][];
         };
     };
     responses: never;
@@ -477,6 +647,39 @@ export interface operations {
             };
         };
     };
+    machine_journey_status_v1_journey_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JourneyStatusInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     journey_api_v1_journeys__id__get: {
         parameters: {
             query?: never;
@@ -560,7 +763,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AdvocateAnswer"];
                 };
             };
             /** @description Validation Error */

@@ -4,15 +4,17 @@ from typing import Literal
 from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from .config import settings
 from .db import Session, Encounter, Event, Command, Interaction, now, uid
-from .auth import staff, patient, mint
+from .auth import staff, patient, mint, advocate_service, verify_encounter_token
 from .actions import seed, allowed, apply_action
 from .fhir import fhir
-from .journey import explain
+from .advocate import answer_question
+from .advocate_provider import ConversationTurn
+from .journey_queries import JourneyContext
 from .worker import run_worker
 from .locks import encounter_locks
 
@@ -83,8 +85,16 @@ class ResetInput(BaseModel):
 
 
 class AskInput(BaseModel):
-    question_id: Literal["why_waiting", "what_next", "patient_action"]
-    journey_revision: int
+    history: list[ConversationTurn] = Field(default_factory=list, max_length=6)
+    question_id: Literal["current_wait", "why_waiting", "what_next", "patient_action", "recent_progress"] | None = None
+    question: str | None = Field(default=None, min_length=1, max_length=1000)
+    journey_revision: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def one_question(self):
+        if (self.question_id is None) == (self.question is None) or (self.question is not None and not self.question.strip()):
+            raise ValueError("Provide either question or question_id")
+        return self
 
 
 class NodeView(BaseModel):
@@ -96,9 +106,26 @@ class NodeView(BaseModel):
     started_at: str | None
     completed_at: str | None
     unknown: bool
+    dependencies: list[str] = Field(default_factory=list)
+    visible: bool = True
+    patient_action_required: bool = False
+    patient_instruction: str | None = None
+
+
+class AdvocateAnswer(BaseModel):
+    question_id: str
+    revision: int
+    answer: str
+    what_next: str
+    patient_instruction: str | None
+    supporting_node_ids: list[str]
+    mode: Literal["deterministic", "provider"]
+    fallback: bool
 
 
 class Snapshot(BaseModel):
+    scenario_version: str = "maya-v1"
+    journey_context: JourneyContext | None = None
     encounter_id: str
     run_id: str
     revision: int
@@ -170,6 +197,26 @@ def patient_login(id: str, body: SessionInput):
     return response
 
 
+class JourneyStatusInput(BaseModel):
+    encounter_id: str = Field(min_length=1, max_length=100)
+    encounter_token: str = Field(min_length=1, max_length=4096, repr=False)
+
+
+@app.post(
+    "/v1/journey-status",
+    response_model=Snapshot,
+    dependencies=[Depends(advocate_service)],
+)
+def machine_journey_status(body: JourneyStatusInput):
+    """Read committed deterministic workflow state with service and encounter authorization."""
+    verify_encounter_token(body.encounter_token, body.encounter_id)
+    with Session() as db:
+        encounter = lookup(db, body.encounter_id)
+        if not encounter.snapshot:
+            raise HTTPException(503, "Waiting for the first FHIR update")
+        return encounter.snapshot
+
+
 @app.get("/api/v1/journeys/{id}", response_model=Snapshot)
 def journey(id: str, request: Request):
     patient(request, id)
@@ -219,14 +266,23 @@ async def live(id: str, request: Request):
     )
 
 
-@app.post("/api/v1/journeys/{id}/ask")
-def ask(id: str, body: AskInput, request: Request):
+@app.post("/api/v1/journeys/{id}/ask", response_model=AdvocateAnswer)
+async def ask(id: str, body: AskInput, request: Request):
     patient(request, id)
     with Session() as db:
         e = lookup(db, id)
         if body.journey_revision != e.revision:
             raise HTTPException(409, "Journey changed; refresh your question")
-        return explain(e.snapshot, body.question_id)
+        if not e.snapshot:
+            raise HTTPException(503, "Waiting for the first FHIR update")
+        snapshot = e.snapshot
+    result = await answer_question(snapshot, body.question or body.question_id,
+                                   history=[turn.model_dump() for turn in body.history])
+    # Never present an answer to a superseded revision as current.
+    with Session() as db:
+        if lookup(db, id).revision != body.journey_revision:
+            raise HTTPException(409, "Journey changed; ask again using the latest update")
+    return result
 
 
 @app.get("/api/v1/staff/encounters/{id}", dependencies=[Depends(staff)])
@@ -258,7 +314,11 @@ async def action(id: str, body: ActionInput, request: Request):
         raise HTTPException(422, "Idempotency-Key is required (max 200 characters)")
     async with encounter_locks[id]:
         with Session() as db:
-            e = db.scalar(select(Encounter).where(Encounter.id == id).with_for_update(key_share=True))
+            e = db.scalar(
+                select(Encounter)
+                .where(Encounter.id == id)
+                .with_for_update(key_share=True)
+            )
             if not e or not e.active:
                 raise HTTPException(404, "Encounter not found")
             previous = db.scalar(
@@ -441,12 +501,21 @@ def hcp_respond(id: str, body: ResponseInput):
     return respond(id, body)
 
 
+@app.get("/", include_in_schema=False)
 @app.get("/.well-known/agent-card.json")
 def advocate_card():
     return {
         "name": "CarePath Advocate",
         "url": f"https://{settings().advocate_host}",
         "version": "1.0.0",
+        "protocol": "HTTP-API",
         "capabilities": ["journey_status"],
+        "functions": [
+            {"id": "journey_status", "method": "POST", "path": "/v1/journey-status"}
+        ],
+        "authentication": {
+            "scheme": "Bearer",
+            "encounter_scope": "encounter_token in request body",
+        },
         "synthetic": True,
     }

@@ -26,19 +26,31 @@ def staff(request: Request):
         raise HTTPException(401, "Staff session required")
 
 
-def patient(request: Request, encounter_id):
-    token = request.cookies.get("carepath_patient", "")
+def verify_encounter_token(token: str, encounter_id: str):
     try:
         payload, sig = token.split(".")
         expected = hmac.new(
             settings().session_secret.encode(), payload.encode(), hashlib.sha256
         ).hexdigest()
         data = json.loads(base64.urlsafe_b64decode(payload))
-        assert (
+        valid = (
             settings().session_secret
             and hmac.compare_digest(sig, expected)
             and data["encounter"] == encounter_id
             and data["expires"] > time.time()
         )
+        if not valid:
+            raise ValueError("Invalid encounter scope")
     except Exception:
         raise HTTPException(401, "Encounter session required")
+
+
+def patient(request: Request, encounter_id):
+    verify_encounter_token(request.cookies.get("carepath_patient", ""), encounter_id)
+
+
+def advocate_service(request: Request):
+    secret = settings().advocate_service_token
+    value = request.headers.get("authorization", "")
+    if not secret or not hmac.compare_digest(value, "Bearer " + secret):
+        raise HTTPException(401, "Advocate service authentication required")

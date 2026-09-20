@@ -180,7 +180,7 @@ async def process_jobs():
                             raise RuntimeError("No specialist found")
                         candidate = sorted(candidates, key=lambda c: c["identity"])[0]
                         payload["candidate"] = candidate
-                        job.payload = payload
+                        job.payload = dict(payload)
                         db.commit()
                     proof = await adapter.verify(candidate)
                     record("verified", proof)
@@ -200,7 +200,7 @@ async def process_jobs():
                         },
                     )
                     payload["receipt"] = receipt
-                    job.payload = payload
+                    job.payload = dict(payload)
                     job.state = "waiting"
                     record("submitted", receipt)
                     db.commit()
@@ -224,6 +224,7 @@ async def process_jobs():
                 )
                 if status["status"] == "accepted" and task["status"] != "accepted":
                     task["status"] = "accepted"
+                    task["businessStatus"] = {"text": "acknowledged"}
                     organization = {
                         "resourceType": "Organization",
                         "id": str(
@@ -257,6 +258,7 @@ async def process_jobs():
                     comm.pop("code")
                     task.update(
                         status="completed",
+                        businessStatus={"text": "specialist-input-received"},
                         output=[
                             {
                                 "type": {"text": "specialist-input"},

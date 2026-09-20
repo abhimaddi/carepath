@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+.env.ans.local
 .venv/
 __pycache__/
 .pytest_cache/
@@ -19,3 +20,10 @@ bin/
 *.key
 *.p12
 *.pfx
+
+ans-certs/
+deploy/runtime/
+
+.next-live/
+
+frontend/.next-conversation/
