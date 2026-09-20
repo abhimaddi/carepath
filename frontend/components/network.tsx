@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Chrome from "./chrome";
+import { specialistInboxHref } from "@/lib/specialist-inbox";
 import { api } from "@/lib/api";
 type Network = {
   mode: string;
@@ -25,6 +26,28 @@ export default function Network({ id }: { id: string }) {
     const timer = setInterval(load, 2000);
     return () => clearInterval(timer);
   }, [id]);
+  async function openInbox(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!process.env.NEXT_PUBLIC_SPECIALIST_INBOX_URL || !inboxHref) return;
+    event.preventDefault();
+    const target = "carepath-specialist-inbox";
+    const opened = window.open("", target);
+    if (!opened) { setError("Allow pop-ups to open the Specialist inbox."); return; }
+    try {
+      const receipt = new URL(inboxHref).searchParams.get("receipt");
+      const { ticket } = await api<{ ticket: string }>("/hcp/session", {
+        method: "POST", body: JSON.stringify({ receipt }),
+      });
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = new URL("/hcp/api/v1/auth/session", inboxHref).href;
+      form.target = target;
+      const input = document.createElement("input");
+      input.type = "hidden"; input.name = "ticket"; input.value = ticket;
+      form.appendChild(input); document.body.appendChild(form);
+      form.submit(); form.remove();
+    } catch { opened.close(); setError("Unable to open Specialist inbox. Check your staff sign-in and try again."); }
+  }
+  const inboxHref = specialistInboxHref(data?.interactions || []);
   return (
     <Chrome status={data?.mode || "Connecting"}>
       <div className="intro">
@@ -35,6 +58,11 @@ export default function Network({ id }: { id: string }) {
           here.
         </p>
       </div>
+      {inboxHref && (
+        <div className="actions">
+          <a className="action" href={inboxHref} onClick={openInbox}>Open Specialist Inbox →</a>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       <section className="card">
         {data?.identities.map((i) => (

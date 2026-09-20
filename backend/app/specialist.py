@@ -116,3 +116,9 @@ def respond(id, body):
         c.updated_at = now()
         db.commit()
         return {"status": c.status}
+
+
+# Same-host browser access reuses the existing HCP operations and database.
+from .hcp import install as install_hcp
+
+install_hcp(service, ResponseInput)

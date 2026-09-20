@@ -536,6 +536,21 @@ def network(id: str):
         }
 
 
+from .hcp import create_ticket
+from uuid import UUID
+
+
+class HcpSessionInput(BaseModel):
+    receipt: UUID
+
+
+@app.post("/api/v1/hcp/session", dependencies=[Depends(staff)])
+def hcp_session(body: HcpSessionInput):
+    response = JSONResponse({"ticket": create_ticket(settings().staff_token, body.receipt)})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 from .specialist import ResponseInput, list_consultations, respond
 
 

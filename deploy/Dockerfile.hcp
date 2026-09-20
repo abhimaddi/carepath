@@ -1,0 +1,2 @@
+FROM carepath-agents:local
+COPY --chmod=644 backend/app/config.py backend/app/hcp.py backend/app/specialist.py /app/backend/app/

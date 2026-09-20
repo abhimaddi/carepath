@@ -634,6 +634,42 @@
         }
       }
     },
+    "/api/v1/hcp/session": {
+      "post": {
+        "summary": "Hcp Session",
+        "operationId": "hcp_session_api_v1_hcp_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HcpSessionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hcp/consultations": {
       "get": {
         "summary": "Hcp List",
@@ -1242,6 +1278,20 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HcpSessionInput": {
+        "properties": {
+          "receipt": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Receipt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "receipt"
+        ],
+        "title": "HcpSessionInput"
       },
       "JourneyContext": {
         "properties": {

@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     advocate_provider_token: str = ""
     advocate_service_token: str = ""
     specialist_service_token: str = ""
+    hcp_staff_token: str = ""
     fixture_specialist_url: str = ""
     ans_base_url: str = "https://api.godaddy.com"
     ans_advocate_agent_id: str = "71b0fac4-44bd-4264-907c-6fe8d85d2e72"

@@ -65,13 +65,17 @@ services:
       timeout: 5s
       retries: 10
   specialist:
-    <<: *image
+    image: carepath-specialist-hcp:local
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.hcp
     restart: unless-stopped
     command: [uvicorn, 'app.specialist:service', --host, 0.0.0.0, --port, '8000', --workers, '1']
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
       SPECIALIST_SERVICE_TOKEN: ${SPECIALIST_SERVICE_TOKEN:?Set SPECIALIST_SERVICE_TOKEN}
       SPECIALIST_HOST: specialist.trycarepath.us
+      HCP_STAFF_TOKEN: ${HCP_STAFF_TOKEN:?Set HCP_STAFF_TOKEN}
       WORKER_ENABLED: 'false'
       ANS_MODE: disabled
     depends_on:
@@ -88,6 +92,7 @@ services:
     ports: ['80:80', '443:443']
     volumes:
       - ./runtime/nginx:/etc/nginx/conf.d:ro
+      - ./runtime/hcp:/srv/carepath-hcp:ro
       - ./runtime/tls:/etc/carepath/tls:ro
       - ./runtime/letsencrypt:/etc/carepath/letsencrypt:ro
       - ./runtime/acme:/var/www/acme:ro
