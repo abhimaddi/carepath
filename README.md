@@ -240,3 +240,7 @@ Patient access is encounter-scoped and separate from staff access. Questions and
 The body viewer uses an adult reference surface with approximate region highlights, not Maya’s anatomy. BodyParts3D geometry is attributed under CC BY 4.0; Three.js/OrbitControls notices are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [public anatomy attribution](frontend/public/anatomy/ATTRIBUTION.txt).
 
 Further implementation details: [architecture](docs/architecture.md), [Journey Engine and Advocate](docs/journey-and-advocate.md), [post-discharge design](docs/post-discharge.md), and [OpenAPI contract](docs/openapi.json). Older implementation/verification notes describe their original test stage; the working-demo status above reflects the later end-to-end checkpoint.
+
+
+## Contributors
+Created by: Abhinav Maddi & Ronit Manchanda
